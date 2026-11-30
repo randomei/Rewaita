@@ -70,12 +70,36 @@ class PrefPage(Gtk.Box):
         icon_theme_row.connect("notify::active", self.on_accented_icons_switched, win)
         toggle_group.add(icon_theme_row)
 
+        if win.kvantum_available:
+            kvantum_row = Adw.SwitchRow(
+                title=_("Generate Kvantum Theme"),
+                subtitle=_("Select KvRewaita or KvRewaitaDark in Kvantum Manager"),
+                active=win.kvantum_theme,
+            )
+            kvantum_row.connect("notify::active", self.on_kvantum_switched, win)
+        else:
+            kvantum_row = Adw.ActionRow(
+                title=_("Generate Kvantum Theme"),
+                subtitle=_("Install the Kvantum engine for Qt 5 or Qt 6, then restart Rewaita"),
+            )
+            kvantum_row.add_suffix(Gtk.LinkButton(
+                uri="https://github.com/tsujan/Kvantum/blob/master/Kvantum/INSTALL.md",
+                label=_("Installation Guide"),
+                valign=Gtk.Align.CENTER,
+            ))
+        toggle_group.add(kvantum_row)
+
         self.append(prefs_page)
 
     def on_accented_icons_switched(self, switch, _pspec, win):
         win.accented_icons = switch.get_active()
         win.save_prefs()
         win.update_accented_icons()
+
+    def on_kvantum_switched(self, switch, _pspec, win):
+        win.kvantum_theme = switch.get_active()
+        win.save_prefs()
+        win.update_kvantum_theme()
 
     def on_pref_toggle_switched(self, switch, _pspec, title, win, state_function):
         state = switch.get_active()

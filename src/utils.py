@@ -44,6 +44,7 @@ class Preferences:
         "modify-gnome-shell": True,
         "modify-cinnamon-shell": True,
         "accented-icons": False,
+        "kvantum-theme": False,
         "run-in-background": True,
         "transparency": False,
         "window": False,
@@ -133,13 +134,24 @@ def parse_theme_colors(css):
     return dict(re.findall(pattern, css))
 
 
-def get_accent_color(palette, win):
+def resolve_theme_color(palette, key):
+    color = palette.get(key, "")
+    seen = set()
+    while color.startswith("var(") and color not in seen:
+        seen.add(color)
+        reference = re.fullmatch(r"var\(\s*--([a-z0-9-]+)\s*\)", color)
+        color = palette.get(reference[1], "") if reference else ""
+    return "" if color.startswith("var(") else color
+
+
+def get_accent_color(palette, win, *, pref=None):
     accent_map = {
         "'blue'": "blue-1", "'teal'": "blue-2", "'green'": "green-1", "'yellow'": "yellow-1",
         "'orange'": "orange-1", "'red'": "red-1", "'pink'": "purple-1", "'purple'": "purple-2", "'slate'": "dark-1"
     }
 
-    if(win.accent_fg == 3 or win.pref == 1 and win.accent_fg == 1 or win.pref in [0, 2] and win.accent_fg == 2):
+    pref = win.pref if pref is None else pref
+    if(win.accent_fg == 3 or pref == 1 and win.accent_fg == 1 or pref in [0, 2] and win.accent_fg == 2):
         accent_fg = "#EEEEEE"
     else:
         accent_fg = "#222222"
@@ -151,14 +163,8 @@ def get_accent_color(palette, win):
         except GLib.Error:
             pass
 
-    color = palette.get(accent_map.get(accent, "blue-1"), "")
-    seen = set()
-    while color.startswith("var(") and color not in seen:
-        seen.add(color)
-        reference = re.fullmatch(r"var\(\s*--([a-z0-9-]+)\s*\)", color)
-        color = palette.get(reference[1], "") if reference else ""
-
-    if not color or color.startswith("var("):
+    color = resolve_theme_color(palette, accent_map.get(accent, "blue-1"))
+    if not color:
         color = ACCENT_COLORS.get(accent, ACCENT_COLORS["'blue'"])
     return color, accent_fg
 

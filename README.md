@@ -92,6 +92,10 @@ Enable **Generate Accented Icon Theme** in **Fine Tune**, then select **Rewaita 
 
 Rewaita recolors system Adwaita folders and the application icon references included with Rewaita. GNOME Shell reloads the active Rewaita icon theme after a rebuild so those app icons update in the dash and app grid.
 
+### Kvantum themes
+
+With the Kvantum engine installed, enable **Generate Kvantum Theme** in **Fine Tune**. Rewaita builds **KvRewaita** and **KvRewaitaDark** from the selected light and dark palettes and their effective accents. Select either variant in **Kvantum Manager** for apps that use the Kvantum Qt style.
+
 # 🐧 CLI Usage
 
 >

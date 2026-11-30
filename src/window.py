@@ -19,10 +19,12 @@
 
 import os, gi
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
 gi.require_version('Xdp', '1.0')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Xdp
 from .utils import *
 from .accented_icons import generate_accented_icon_theme, refresh_gnome_icon_theme
+from .kvantum_theme import generate_kvantum_theme, has_kvantum_engine, theme_destination
 from .custom_theme_page import CustomPage
 from .theme_page import ThemePage
 from .pref_page import PrefPage
@@ -115,6 +117,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.portal = Xdp.Portal()
         self.settings = self.portal.get_settings()
         self.pref = read_color_scheme(self.settings)
+        self.kvantum_available = has_kvantum_engine(self.portal.running_under_flatpak())
 
         scroll_box = Gtk.ScrolledWindow(hexpand=True)
         self.main_box.append(scroll_box)
@@ -144,6 +147,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.add_action(edit)
 
         self.update_accented_icons()
+        self.update_kvantum_theme()
 
     def on_page_changed(self, stack, _):
         if(stack.get_visible_child_name() != "theming"):
@@ -187,6 +191,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         theme_type, theme_name = self.get_active_theme()
 
         self.save_prefs()
+        self.update_kvantum_theme()
 
         extra_css_string = ""
         for item in self.extra_css:
@@ -238,6 +243,28 @@ class RewaitaWindow(Adw.ApplicationWindow):
 
         hot_reload()
 
+    def update_kvantum_theme(self):
+        if not self.kvantum_available or not self.kvantum_theme:
+            return
+
+        try:
+            palettes = {}
+            for mode, theme_name in (("light", self.light_theme), ("dark", self.dark_theme)):
+                default_file = Path(__file__).with_name(mode) / "Adwaita 👣.css"
+                palette = parse_theme_colors(default_file.read_text(encoding="utf-8"))
+                selected_file = Path(self.data_dir, mode, theme_name)
+                selected_palette = {}
+                if theme_name != "default" and selected_file.is_file():
+                    selected_palette = parse_theme_colors(selected_file.read_text(encoding="utf-8"))
+                accent, accent_fg = get_accent_color(selected_palette, self, pref=1 if mode == "dark" else 2)
+                palettes[mode] = (palette | selected_palette, accent, accent_fg)
+
+            output = theme_destination(self.portal.running_under_flatpak())
+            generate_kvantum_theme(output, palettes)
+        except (OSError, GLib.Error, ParseError, ValueError) as error:
+            print(f"Error generating Kvantum theme: {error}")
+            open_toast(self, _("Could not generate the Kvantum theme"))
+
     def on_window_control_clicked(self, button, control_file, window, flowbox):
         if(control_file != "default"):
             self.window_control_css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "window-controls", "gtk4", f"{control_file}.css")).read()
@@ -266,6 +293,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         else:
             self.save_prefs()
             open_toast(self, (_(f"{theme_type.capitalize()} Theme Set To: " + theme_name.replace('.css', ''))))
+            self.update_kvantum_theme()
 
         if(theme_type == "dark"):
             flowbox_type = self.dark_flowbox
@@ -290,6 +318,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
             "modify-gnome-shell": self.modify_gnome_shell,
             "modify-cinnamon-shell": self.modify_gnome_shell,
             "accented-icons": self.accented_icons,
+            "kvantum-theme": self.kvantum_theme,
             "run-in-background": self.run_in_background,
             "transparency": self.transparency,
             "window": self.borders,

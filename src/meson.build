@@ -37,6 +37,7 @@ rewaita_sources = [
   'themes/accented_icons.py',
   'themes/firefox_gnome_theme.py',
   'themes/css_templates.py',
+  'themes/kvantum_theme.py',
   'widgets/custom_theme_page.py',
   'widgets/theme_page.py',
   'widgets/window_control_box.py',
@@ -61,6 +62,11 @@ install_data(template_source, install_dir: moduledir)
 
 install_subdir(
   'themes/app-icon-references',
+  install_dir: moduledir
+)
+
+install_subdir(
+  'themes/kvantum-templates',
   install_dir: moduledir
 )
 

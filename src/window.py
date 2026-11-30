@@ -22,7 +22,7 @@ from pathlib import Path
 gi.require_version('Xdp', '1.0')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Xdp
 from .utils import *
-from .accented_icons import generate_accented_icon_theme
+from .accented_icons import generate_accented_icon_theme, refresh_gnome_icon_theme
 from .custom_theme_page import CustomPage
 from .theme_page import ThemePage
 from .pref_page import PrefPage
@@ -176,10 +176,12 @@ class RewaitaWindow(Adw.ApplicationWindow):
                 icons_dir = Path(GLib.get_home_dir(), ".local", "share", "icons")
             else:
                 icons_dir = Path(GLib.get_user_data_dir(), "icons")
-            generate_accented_icon_theme(accent_color, icons_dir)
+            changed = generate_accented_icon_theme(accent_color, icons_dir)
+            if changed and "GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or ""):
+                refresh_gnome_icon_theme(icons_dir)
         except (OSError, GLib.Error, ValueError) as error:
-            print(f"Error generating accented icon theme: {error}")
-            open_toast(self, _("Could not generate the accented icon theme"))
+            print(f"Error updating accented icon theme: {error}")
+            open_toast(self, _("Could not update the accented icon theme"))
 
     def on_theme_selected(self):
         theme_type, theme_name = self.get_active_theme()

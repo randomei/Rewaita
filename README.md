@@ -88,7 +88,9 @@ flatpak --user override --filesystem=xdg-config/gtk-4.0:rw
 
 ### Accented icon theme
 
-Enable **Generate Accented Icon Theme** in **Fine Tune**, then select **Rewaita Accent** in your desktop's icon theme settings. Rewaita recolors Adwaita's folder icons using the active theme's accent and updates the generated theme when the accent or light/dark appearance changes while Rewaita is running.
+Enable **Generate Accented Icon Theme** in **Fine Tune**, then select **Rewaita Accent** in your desktop's icon theme settings. Rewaita updates the icon theme when the accent or light/dark appearance changes while Rewaita is running.
+
+Rewaita recolors system Adwaita folders and the application icon references included with Rewaita. GNOME Shell reloads the active Rewaita icon theme after a rebuild so those app icons update in the dash and app grid.
 
 # 🐧 CLI Usage
 

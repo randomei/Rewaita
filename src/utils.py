@@ -191,9 +191,10 @@ def hot_reload():
         return # Hot reload is not available
 
     s = Gio.Settings.new(schema_id)
-    s.set_boolean("high-contrast", True)
+    high_contrast = s.get_boolean("high-contrast")
+    s.set_boolean("high-contrast", not high_contrast)
     Gio.Settings.sync()
-    s.set_boolean("high-contrast", False)
+    s.set_boolean("high-contrast", high_contrast)
     Gio.Settings.sync()
 
 

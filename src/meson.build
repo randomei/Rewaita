@@ -60,6 +60,11 @@ template_source = [
 install_data(template_source, install_dir: moduledir)
 
 install_subdir(
+  'themes/app-icon-references',
+  install_dir: moduledir
+)
+
+install_subdir(
   'themes/window-controls',
   install_dir: moduledir
 )

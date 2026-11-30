@@ -69,28 +69,25 @@ class RewaitaApplication(Adw.Application):
         prefs = Preferences()
         all_prefs = prefs.get_all()
 
-        try:
-            win.light_theme = all_prefs["light-theme"]
-            win.dark_theme = all_prefs["dark-theme"]
-            win.window_control = all_prefs["window-controls"]
-            win.modify_gtk3_theme = all_prefs["modify-gtk3-theme"]
-            win.modify_gnome_shell = all_prefs["modify-gnome-shell"]
-            win.run_in_background = all_prefs["run-in-background"]
-            win.transparency = all_prefs["transparency"]
-            win.borders = all_prefs["window"]
-            win.sharp = all_prefs["sharp"]
-            win.accent_fg = all_prefs["accent-fg"]
-            win.accent_tabs = all_prefs["accent-tabs"]
-            win.firefox_theme = all_prefs["firefox-theme"]
-            win.blur = all_prefs["blur"]
-            win.light_text = all_prefs["light-text"]
-            win.dark_panel = all_prefs["dark-panel"]
-            win.trans_panel = all_prefs["trans-panel"]
-            win.no_pills = all_prefs["no-pills"]
-            win.accent = all_prefs["accent"]
-        except:
-            prefs.make_file()
-            self.grab_prefs()
+        win.light_theme = all_prefs["light-theme"]
+        win.dark_theme = all_prefs["dark-theme"]
+        win.window_control = all_prefs["window-controls"]
+        win.modify_gtk3_theme = all_prefs["modify-gtk3-theme"]
+        win.modify_gnome_shell = all_prefs["modify-gnome-shell"]
+        win.accented_icons = all_prefs["accented-icons"]
+        win.run_in_background = all_prefs["run-in-background"]
+        win.transparency = all_prefs["transparency"]
+        win.borders = all_prefs["window"]
+        win.sharp = all_prefs["sharp"]
+        win.accent_fg = all_prefs["accent-fg"]
+        win.accent_tabs = all_prefs["accent-tabs"]
+        win.firefox_theme = all_prefs["firefox-theme"]
+        win.blur = all_prefs["blur"]
+        win.light_text = all_prefs["light-text"]
+        win.dark_panel = all_prefs["dark-panel"]
+        win.trans_panel = all_prefs["trans-panel"]
+        win.no_pills = all_prefs["no-pills"]
+        win.accent = all_prefs["accent"]
 
     def on_close_request(self, window, *args):
         if(window.run_in_background):

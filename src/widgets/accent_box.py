@@ -19,7 +19,7 @@
 
 import gi
 from gi.repository import Gtk, Adw, GLib
-from .utils import Preferences
+from .utils import ACCENT_COLORS, Preferences
 # import colorsys
 
 # def hex_to_rgb(hex_color):
@@ -57,18 +57,6 @@ from .utils import Preferences
 #     })
 
 class AccentBox(Gtk.Box):
-    accents = [
-        ("'blue'", "#3584e4"),
-        ("'teal'", "#2190a4"),
-        ("'green'", "#3a944a"),
-        ("'yellow'", "#c88800"),
-        ("'orange'", "#ed5b00"),
-        ("'red'", "#e62d42"),
-        ("'pink'", "#d56199"),
-        ("'purple'", "#9141ac"),
-        ("'slate'", "#6f8396"),
-    ]
-
     def __init__(self, parent):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
         prefs = Preferences()
@@ -81,7 +69,7 @@ class AccentBox(Gtk.Box):
         buttons = Gtk.Box()
         buttons.add_css_class("card")
 
-        for css_class, color in self.accents:
+        for css_class, color in ACCENT_COLORS.items():
             button = Gtk.Button(width_request=24, height_request=24, margin_start=7, margin_end=7, margin_top=12, margin_bottom=12)
             button.add_css_class("circular")
 

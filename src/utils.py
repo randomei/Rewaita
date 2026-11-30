@@ -17,18 +17,23 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import gi, os,  shutil, json
+import gi, os, re, shutil, json
 from gi.repository import Gtk, Gdk, Gio, GLib, Xdp, Adw
 from .css_templates import no_pill_css, accent_tab_css_gs
 from .firefox_gnome_theme import FirefoxGnomeThemePlugin
 from .loading_dialog import LoadingDialog
 
-settings = Xdp.Portal().get_settings()
 css_provider = Gtk.CssProvider()
 firefox_theme_plugin = FirefoxGnomeThemePlugin()
 dir = os.path.dirname(os.path.abspath(__file__))
 gtk3_config_dir = os.path.join(os.path.expanduser("~/.config"), "gtk-3.0")
 gtk4_config_dir = os.path.join(os.path.expanduser("~/.config"), "gtk-4.0")
+
+ACCENT_COLORS = {
+    "'blue'": "#3584e4", "'teal'": "#2190a4", "'green'": "#3a944a", "'yellow'": "#c88800",
+    "'orange'": "#ed5b00", "'red'": "#e62d42", "'pink'": "#d56199", "'purple'": "#9141ac",
+    "'slate'": "#6f8396",
+}
 
 class Preferences:
     DEFAULTS = {
@@ -38,6 +43,7 @@ class Preferences:
         "modify-gtk3-theme": True,
         "modify-gnome-shell": True,
         "modify-cinnamon-shell": True,
+        "accented-icons": False,
         "run-in-background": True,
         "transparency": False,
         "window": False,
@@ -89,10 +95,11 @@ class Preferences:
     def get_all(self):
         try:
             with open(self.pref_file, "r") as f:
-                return json.load(f)
-        except:
+                saved = json.load(f)
+        except (OSError, ValueError):
             self.make_file()
-            return dict(self.DEFAULTS)
+            saved = {}
+        return self.DEFAULTS | (saved if isinstance(saved, dict) else {})
 
 def create_companion_file(main_file, companion_content):
     directory = os.path.dirname(main_file) or "."
@@ -121,6 +128,11 @@ def create_companion_file(main_file, companion_content):
             f'@import url("{persistent_name}");\n'
         )
 
+def parse_theme_colors(css):
+    pattern = r'--([a-z0-9-]+)\s*:\s*(#[a-fA-F0-9]+|[a-z0-9_-]+(?:\([^)]*\))?)\s*;'
+    return dict(re.findall(pattern, css))
+
+
 def get_accent_color(palette, win):
     accent_map = {
         "'blue'": "blue-1", "'teal'": "blue-2", "'green'": "green-1", "'yellow'": "yellow-1",
@@ -132,16 +144,23 @@ def get_accent_color(palette, win):
     else:
         accent_fg = "#222222"
 
-    if("GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or "")):
-        accent = settings.read_value("org.gnome.desktop.interface", "accent-color")
-        return_val = str(accent)
-    else:
-        return_val = win.accent
+    accent = win.accent
+    if "GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or ""):
+        try:
+            accent = str(win.settings.read_value("org.gnome.desktop.interface", "accent-color"))
+        except GLib.Error:
+            pass
 
-    try:
-        return (palette[accent_map[return_val]], accent_fg)
-    except:
-        return (f"var(--{return_val})", accent_fg)
+    color = palette.get(accent_map.get(accent, "blue-1"), "")
+    seen = set()
+    while color.startswith("var(") and color not in seen:
+        seen.add(color)
+        reference = re.fullmatch(r"var\(\s*--([a-z0-9-]+)\s*\)", color)
+        color = palette.get(reference[1], "") if reference else ""
+
+    if not color or color.startswith("var("):
+        color = ACCENT_COLORS.get(accent, ACCENT_COLORS["'blue'"])
+    return color, accent_fg
 
 def add_css_provider(css, accent_colors):
     Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), css_provider)

@@ -17,11 +17,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import os, gi, re
+import os, gi
+from pathlib import Path
 gi.require_version('Xdp', '1.0')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Xdp
-from collections import defaultdict
 from .utils import *
+from .accented_icons import generate_accented_icon_theme
 from .custom_theme_page import CustomPage
 from .theme_page import ThemePage
 from .pref_page import PrefPage
@@ -142,6 +143,8 @@ class RewaitaWindow(Adw.ApplicationWindow):
         edit.connect("activate", edit_items, self.edit_button, self, stack)
         self.add_action(edit)
 
+        self.update_accented_icons()
+
     def on_page_changed(self, stack, _):
         if(stack.get_visible_child_name() != "theming"):
             self.delete_button.set_visible(False)
@@ -150,14 +153,36 @@ class RewaitaWindow(Adw.ApplicationWindow):
             self.delete_button.set_visible(True)
             self.edit_button.set_visible(True)
 
-    def on_theme_selected(self):
+    def get_active_theme(self):
         self.pref = read_color_scheme(self.settings)
-        if(self.pref == 1):
-            theme_name = self.dark_theme
-            theme_type = "dark"
-        else:
-            theme_name = self.light_theme
-            theme_type = "light"
+        if self.pref == 1:
+            return "dark", self.dark_theme
+        return "light", self.light_theme
+
+    def update_accented_icons(self, accent_color=None):
+        if not self.accented_icons:
+            return
+
+        try:
+            if accent_color is None:
+                theme_type, theme_name = self.get_active_theme()
+                colors = {}
+                if theme_name != "default":
+                    theme_file = Path(self.data_dir, theme_type, theme_name)
+                    colors = parse_theme_colors(theme_file.read_text(encoding="utf-8"))
+                accent_color, _accent_fg = get_accent_color(colors, self)
+
+            if self.portal.running_under_flatpak():
+                icons_dir = Path(GLib.get_home_dir(), ".local", "share", "icons")
+            else:
+                icons_dir = Path(GLib.get_user_data_dir(), "icons")
+            generate_accented_icon_theme(accent_color, icons_dir)
+        except (OSError, GLib.Error, ValueError) as error:
+            print(f"Error generating accented icon theme: {error}")
+            open_toast(self, _("Could not generate the accented icon theme"))
+
+    def on_theme_selected(self):
+        theme_type, theme_name = self.get_active_theme()
 
         self.save_prefs()
 
@@ -166,6 +191,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
             extra_css_string += item
         extras = self.window_control_css + extra_css_string
         if(theme_name == "default"):
+            self.update_accented_icons()
             set_to_default(reset_gnome_shell, reset_cinnamon)
             open_toast(self, _("Theme has been reset to default"))
             return
@@ -181,24 +207,9 @@ class RewaitaWindow(Adw.ApplicationWindow):
         
         open_toast(self, _("Active Theme Set To: ") + theme_name.replace(".css", ""))
     
-        color_pattern = r'--([a-z0-9-]+)\s*:\s*(#[a-fA-F0-9]+|[a-z0-9_-]+(?:\([^)]*\))?)\s*;'
-        references = defaultdict(list)
-        colors = dict()
-
-        for match in re.finditer(color_pattern, gtk_css):
-            name, value = match.groups()
-            if(value.startswith('@')):
-                ref_name = value[1:]
-                references[ref_name].append(name)
-            else:
-                colors[name] = value
-
-        for ref_name, dependent_names in references.items():
-            if(ref_name in colors):
-                for name in dependent_names:
-                    colors[name] = colors[ref_name]
-
+        colors = parse_theme_colors(gtk_css)
         accent_color, accent_fg = get_accent_color(colors, self)
+        self.update_accented_icons(accent_color)
         colors["accent-color"] = accent_color
         colors["accent-fg-color"] = accent_fg
         extras = "\n" + extras + f"\n@define-color accent_bg_color {accent_color};\n@define-color accent_fg_color {accent_fg};"
@@ -276,6 +287,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
             "modify-gtk3-theme": self.modify_gtk3_theme,
             "modify-gnome-shell": self.modify_gnome_shell,
             "modify-cinnamon-shell": self.modify_gnome_shell,
+            "accented-icons": self.accented_icons,
             "run-in-background": self.run_in_background,
             "transparency": self.transparency,
             "window": self.borders,

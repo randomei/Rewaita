@@ -86,6 +86,10 @@ flatpak --user override --filesystem=xdg-config/gtk-3.0:rw
 flatpak --user override --filesystem=xdg-config/gtk-4.0:rw
 ```
 
+### Accented icon theme
+
+Enable **Generate Accented Icon Theme** in **Fine Tune**, then select **Rewaita Accent** in your desktop's icon theme settings. Rewaita recolors Adwaita's folder icons using the active theme's accent and updates the generated theme when the accent or light/dark appearance changes while Rewaita is running.
+
 # 🐧 CLI Usage
 
 >

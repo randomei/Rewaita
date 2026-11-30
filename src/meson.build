@@ -34,6 +34,7 @@ rewaita_sources = [
   'utils.py',
   'wallpapers/image_to_css.py',
   'wallpapers/image_modifier.py',
+  'themes/accented_icons.py',
   'themes/firefox_gnome_theme.py',
   'themes/css_templates.py',
   'widgets/custom_theme_page.py',

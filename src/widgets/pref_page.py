@@ -62,7 +62,20 @@ class PrefPage(Gtk.Box):
             row.connect("notify::active", self.on_pref_toggle_switched, title[0], win, state_function)
             toggle_group.add(row)
 
+        icon_theme_row = Adw.SwitchRow(
+            title=_("Generate Accented Icon Theme"),
+            subtitle=_("Select Rewaita Accent in your desktop’s icon theme settings"),
+            active=win.accented_icons,
+        )
+        icon_theme_row.connect("notify::active", self.on_accented_icons_switched, win)
+        toggle_group.add(icon_theme_row)
+
         self.append(prefs_page)
+
+    def on_accented_icons_switched(self, switch, _pspec, win):
+        win.accented_icons = switch.get_active()
+        win.save_prefs()
+        win.update_accented_icons()
 
     def on_pref_toggle_switched(self, switch, _pspec, title, win, state_function):
         state = switch.get_active()

@@ -88,6 +88,7 @@ class RewaitaApplication(Adw.Application):
         win.trans_panel = all_prefs["trans-panel"]
         win.no_pills = all_prefs["no-pills"]
         win.accent = all_prefs["accent"]
+        win.accent_source = all_prefs["accent-source"]
 
     def on_close_request(self, window, *args):
         if(window.run_in_background):

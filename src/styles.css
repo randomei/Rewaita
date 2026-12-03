@@ -12,6 +12,11 @@
   outline: 4px solid var(--accent-color);
 }
 
+.accent-swatch:checked {
+  outline: 2px solid var(--window-fg-color);
+  outline-offset: 3px;
+}
+
 .bold {
   font-weight: 500;
 }

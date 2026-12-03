@@ -34,6 +34,11 @@ ACCENT_COLORS = {
     "'orange'": "#ed5b00", "'red'": "#e62d42", "'pink'": "#d56199", "'purple'": "#9141ac",
     "'slate'": "#6f8396",
 }
+ACCENT_PALETTE_KEYS = {
+    "'blue'": "blue-1", "'teal'": "blue-2", "'green'": "green-1", "'yellow'": "yellow-1",
+    "'orange'": "orange-1", "'red'": "red-1", "'pink'": "purple-1", "'purple'": "purple-2",
+    "'slate'": "dark-1",
+}
 
 class Preferences:
     DEFAULTS = {
@@ -57,7 +62,8 @@ class Preferences:
         "dark-panel": False,
         "trans-panel": False,
         "no-pills": False,
-        "accent": "'blue'"
+        "accent": "'blue'",
+        "accent-source": "auto",
     }
 
     def __init__(self):
@@ -144,34 +150,53 @@ def resolve_theme_color(palette, key):
     return "" if color.startswith("var(") else color
 
 
-def get_accent_color(palette, win, *, pref=None):
-    accent_map = {
-        "'blue'": "blue-1", "'teal'": "blue-2", "'green'": "green-1", "'yellow'": "yellow-1",
-        "'orange'": "orange-1", "'red'": "red-1", "'pink'": "purple-1", "'purple'": "purple-2", "'slate'": "dark-1"
-    }
+def get_theme_accents(palette):
+    accents = {}
+    theme_color, default_color = Gdk.RGBA(), Gdk.RGBA()
+    for name, key in ACCENT_PALETTE_KEYS.items():
+        color = resolve_theme_color(palette, key)
+        default_color.parse(ACCENT_COLORS[name])
+        if theme_color.parse(color) and not theme_color.equal(default_color):
+            accents[name] = color
+    return accents
 
+
+def get_accent_name(win):
+    accent = win.accent
+    if win.accent_source == "auto" and "GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or ""):
+        try:
+            accent = str(win.settings.read_value("org.gnome.desktop.interface", "accent-color"))
+        except GLib.Error:
+            pass
+    return accent if accent in ACCENT_COLORS else "'blue'"
+
+
+def get_accent_color(palette, win, *, pref=None):
     pref = win.pref if pref is None else pref
     if(win.accent_fg == 3 or pref == 1 and win.accent_fg == 1 or pref in [0, 2] and win.accent_fg == 2):
         accent_fg = "#EEEEEE"
     else:
         accent_fg = "#222222"
 
-    accent = win.accent
-    if "GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or ""):
-        try:
-            accent = str(win.settings.read_value("org.gnome.desktop.interface", "accent-color"))
-        except GLib.Error:
-            pass
-
-    color = resolve_theme_color(palette, accent_map.get(accent, "blue-1"))
-    if not color:
-        color = ACCENT_COLORS.get(accent, ACCENT_COLORS["'blue'"])
+    accent = get_accent_name(win)
+    color = ACCENT_COLORS[accent]
+    if win.accent_source != "default":
+        color = get_theme_accents(palette).get(accent, color)
     return color, accent_fg
 
-def add_css_provider(css, accent_colors):
+
+def accent_stylesheet(accent, foreground, *, override=False):
+    accent_text = f"  --accent-color: {accent};\n" if override else ""
+    return (
+        f"\n@define-color accent_bg_color {accent};\n"
+        f"@define-color accent_fg_color {foreground};\n"
+        f":root {{\n  --accent-bg-color: {accent};\n"
+        f"  --accent-fg-color: {foreground};\n{accent_text}}}\n"
+    )
+
+
+def add_css_provider(css):
     Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), css_provider)
-    if(accent_colors is not None):
-        css += f"\n:root {{ --accent-bg-color: {accent_colors[0]};\n--accent-fg-color: {accent_colors[1]};\n}}"
     css_provider.load_from_data(f"""
         {css}
     """.encode())
@@ -340,13 +365,16 @@ def clear_shell_theme(folder):
     if(os.path.exists(folder_path)):
         shutil.rmtree(folder_path)
 
-def set_to_default(reset_gnome, reset_cinnamon):
+def set_to_default(reset_gnome, reset_cinnamon, accent_css=""):
     clear_gtk_theme("gtk-3.0")
-    clear_gtk_theme("gtk-4.0")
+    if accent_css:
+        create_companion_file(os.path.join(gtk4_config_dir, "gtk.css"), accent_css)
+    else:
+        clear_gtk_theme("gtk-4.0")
     clear_shell_theme("gnome-shell")
     clear_shell_theme("cinnamon")
 
-    add_css_provider("", None)
+    add_css_provider(accent_css)
     firefox_theme_plugin.reset()
 
     if("GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or "")):

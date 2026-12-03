@@ -17,97 +17,94 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import gi
-from gi.repository import Gtk, Adw, GLib
-from .utils import ACCENT_COLORS, Preferences
-# import colorsys
+from gi.repository import Gtk
 
-# def hex_to_rgb(hex_color):
-#     hex_color = hex_color.lstrip("#")
-#     return tuple(int(hex_color[i:i+2], 16) / 255.0 for i in (0, 2, 4))
+from .utils import ACCENT_COLORS, get_accent_name, get_theme_accents
 
-# def rgb_to_hex(r, g, b):
-#     return "#{:02x}{:02x}{:02x}".format(int(r*255), int(g*255), int(b*255))
-
-# def mix(hex_a, hex_b, t=0.3):
-#     r1, g1, b1 = hex_to_rgb(hex_a)
-#     r2, g2, b2 = hex_to_rgb(hex_b)
-#     return rgb_to_hex(
-#         r1 + (r2 - r1) * t,
-#         g1 + (g2 - g1) * t,
-#         b1 + (b2 - b1) * t,
-#     )
-
-# def palette_to_css(palette):
-#     return "\n".join(f"@define-color {k} {v};" for k, v in palette.items())
-
-# def generate_tint_palette(hex_color):
-#     r, g, b = hex_to_rgb(hex_color)
-#     h, s, v = colorsys.rgb_to_hsv(r, g, b)
-#     bg_r, bg_g, bg_b = colorsys.hsv_to_rgb(h, 0.06, 0.97)
-#     return palette_to_css({
-#         "accent_color": hex_color,
-#         "accent_bg_color": hex_color,
-#         "accent_fg_color": mix("#ffffff", hex_color),
-#         "window_bg_color": mix("#222226", hex_color, 0.1),
-#         "window_fg_color": mix("#ffffff", hex_color),
-#         "headerbar_bg_color": mix("#2e2e32", hex_color, 0.4),
-#         "headerbar_fg_color": mix("#ffffff", hex_color),
-#         "sidebar_bg_color": rgb_to_hex(bg_r*0.8, bg_g*0.8, bg_b*0.8),
-#     })
 
 class AccentBox(Gtk.Box):
     def __init__(self, parent):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
-        prefs = Preferences()
-        accent = prefs.get("accent")
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER)
+        self.parent_window = parent
+        self.theme_colors = {}
+        self.theme_buttons = {}
+        self.color_names = {
+            "'blue'": _("Blue"), "'teal'": _("Teal"), "'green'": _("Green"),
+            "'yellow'": _("Yellow"), "'orange'": _("Orange"), "'red'": _("Red"),
+            "'pink'": _("Pink"), "'purple'": _("Purple"), "'slate'": _("Slate"),
+        }
 
-        title = Gtk.Label(label=_("Accent Colors"), xalign=0.0)
+        header = Gtk.Box(spacing=8)
+        title = Gtk.Label(label=_("Accent Colors"), xalign=0, hexpand=True)
         title.add_css_class("heading")
-        self.append(title)
+        header.append(title)
+        self.reset = Gtk.Button(
+            icon_name="edit-undo-symbolic",
+            tooltip_text=_("Use Automatic Accent"),
+            css_classes=["flat", "circular"],
+        )
+        self.reset.connect("clicked", self.on_clicked, "auto", None)
+        header.append(self.reset)
+        self.append(header)
 
-        buttons = Gtk.Box()
-        buttons.add_css_class("card")
+        default_row, default_swatches = self.make_row(_("Default Colors"))
+        self.append(default_row)
+        self.default_buttons = self.add_swatches(default_swatches, ACCENT_COLORS, "default")
+        self.theme_row, self.theme_swatches = self.make_row(_("Theme Colors"))
+        self.append(self.theme_row)
 
-        for css_class, color in ACCENT_COLORS.items():
-            button = Gtk.Button(width_request=24, height_request=24, margin_start=7, margin_end=7, margin_top=12, margin_bottom=12)
-            button.add_css_class("circular")
+    def make_row(self, label):
+        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        row.append(Gtk.Label(label=label, xalign=0, css_classes=["dim-label"]))
+        swatches = Gtk.Box(css_classes=["card"])
+        row.append(swatches)
+        return row, swatches
 
-            if(css_class == accent):
-                button.add_css_class("active-scheme")
-                self.last_button = button
+    def add_swatches(self, row, colors, source):
+        buttons = {}
+        for name, color in colors.items():
+            label = self.color_names[name]
+            button = Gtk.ToggleButton(
+                width_request=24, height_request=24,
+                margin_start=6, margin_end=6, margin_top=10, margin_bottom=10,
+                tooltip_text=f"{label} ({color})",
+                css_classes=["accent-swatch", "circular"],
+            )
+            button.update_property([Gtk.AccessibleProperty.LABEL], [label])
+            if source == "theme":
+                button.set_group(self.default_buttons[name])
+            elif buttons:
+                button.set_group(next(iter(buttons.values())))
 
             provider = Gtk.CssProvider()
-            provider.load_from_data(f"button {{ min-width: 0; min-height: 0; background-color: {color}; }}".encode())
+            provider.load_from_string(
+                f"button {{ min-width: 0; min-height: 0; padding: 0; background-color: {color}; }}"
+            )
             button.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            button.connect("clicked", self.on_clicked, source, name)
+            row.append(button)
+            buttons[name] = button
+        return buttons
 
-            button.connect("clicked", self.on_clicked, css_class, color, parent)
-            buttons.append(button)
+    def refresh(self, palette):
+        theme_colors = get_theme_accents(palette)
+        if theme_colors != self.theme_colors:
+            for button in self.theme_buttons.values():
+                self.theme_swatches.remove(button)
+            self.theme_colors = theme_colors
+            self.theme_buttons = self.add_swatches(self.theme_swatches, theme_colors, "theme")
+        self.theme_row.set_visible(bool(theme_colors))
 
-        self.append(buttons)
+        name = get_accent_name(self.parent_window)
+        source = self.parent_window.accent_source
+        selected = self.default_buttons[name]
+        if source != "default":
+            selected = self.theme_buttons.get(name, selected)
+        selected.set_active(True)
+        self.reset.set_sensitive(source != "auto")
 
-    def on_clicked(self, button, color, hex_color, parent):
-        prefs = Preferences()
-        prefs.set("accent", color)
-        setattr(parent, "accent", color)
-
-        if(hasattr(self, "last_button")):
-            self.last_button.remove_css_class("active-scheme")
-        self.last_button = button
-        button.add_css_class("active-scheme")
-        parent.on_theme_selected()
-
-        # palette = generate_tint_palette(hex_color)
-
-        # if(parent.pref == 1):
-        #     parent.dark_theme = "accent"
-        #     flowbox_type = parent.dark_flowbox
-        # else:
-        #     parent.light_theme = "accent"
-        #     flowbox_type = parent.light_flowbox
-
-        # for flowbox in flowbox_type:
-        #     for theme in flowbox:
-        #         theme.remove_css_class("active-scheme")
-
-        # parent.on_theme_selected()
+    def on_clicked(self, _button, source, name):
+        if name is not None:
+            self.parent_window.accent = name
+        self.parent_window.accent_source = source
+        self.parent_window.on_theme_selected()

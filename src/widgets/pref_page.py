@@ -27,8 +27,8 @@ class PrefPage(Gtk.Box):
     def __init__(self, win):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, spacing=32, margin_start=12, margin_end=12, margin_bottom=12)
 
-        if(not "GNOME" in (GLib.getenv("XDG_CURRENT_DESKTOP") or "")):
-            self.append(Adw.Clamp(maximum_size=800, child=AccentBox(win)))
+        self.accent_box = AccentBox(win)
+        self.append(Adw.Clamp(maximum_size=800, child=self.accent_box))
         self.append(OptionsBox(win))
         prefs_page = Adw.PreferencesGroup()
         prefs_page.set_title(_("Preferences"))

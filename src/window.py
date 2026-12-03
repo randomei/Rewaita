@@ -132,7 +132,8 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.switcher.set_stack(stack)
         stack.add_titled_with_icon(self.theme_page, "theming", _("Theming"), "brush-symbolic")
         stack.add_titled_with_icon(Adw.Clamp(child=self.custom_page, maximum_size=850), "custom", _("Custom"), "hammer-symbolic")
-        stack.add_titled_with_icon(Adw.Clamp(child=PrefPage(self), maximum_size=850), "pref", _("Fine Tune"), "emblem-system-symbolic")
+        self.pref_page = PrefPage(self)
+        stack.add_titled_with_icon(Adw.Clamp(child=self.pref_page, maximum_size=850), "pref", _("Fine Tune"), "emblem-system-symbolic")
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.append(stack)
@@ -146,6 +147,11 @@ class RewaitaWindow(Adw.ApplicationWindow):
         edit.connect("activate", edit_items, self.edit_button, self, stack)
         self.add_action(edit)
 
+        try:
+            gtk_css = self.read_theme_css(*self.get_active_theme())
+        except OSError:
+            gtk_css = ""
+        self.pref_page.accent_box.refresh(parse_theme_colors(gtk_css))
         self.update_accented_icons()
         self.update_kvantum_theme()
 
@@ -163,17 +169,18 @@ class RewaitaWindow(Adw.ApplicationWindow):
             return "dark", self.dark_theme
         return "light", self.light_theme
 
+    def read_theme_css(self, theme_type, theme_name):
+        if theme_name == "default":
+            return ""
+        return Path(self.data_dir, theme_type, theme_name).read_text(encoding="utf-8")
+
     def update_accented_icons(self, accent_color=None):
         if not self.accented_icons:
             return
 
         try:
             if accent_color is None:
-                theme_type, theme_name = self.get_active_theme()
-                colors = {}
-                if theme_name != "default":
-                    theme_file = Path(self.data_dir, theme_type, theme_name)
-                    colors = parse_theme_colors(theme_file.read_text(encoding="utf-8"))
+                colors = parse_theme_colors(self.read_theme_css(*self.get_active_theme()))
                 accent_color, _accent_fg = get_accent_color(colors, self)
 
             if self.portal.running_under_flatpak():
@@ -193,33 +200,31 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.save_prefs()
         self.update_kvantum_theme()
 
-        extra_css_string = ""
-        for item in self.extra_css:
-            extra_css_string += item
-        extras = self.window_control_css + extra_css_string
-        if(theme_name == "default"):
-            self.update_accented_icons()
-            set_to_default(reset_gnome_shell, reset_cinnamon)
+        try:
+            gtk_css = self.read_theme_css(theme_type, theme_name)
+        except FileNotFoundError:
+            self.pref_page.accent_box.refresh({})
+            print("Theme not found")
+            return
+
+        colors = parse_theme_colors(gtk_css)
+        self.pref_page.accent_box.refresh(colors)
+        accent_color, accent_fg = get_accent_color(colors, self)
+        self.update_accented_icons(accent_color)
+        accent_css = accent_stylesheet(accent_color, accent_fg, override=self.accent_source != "auto")
+
+        if theme_name == "default":
+            set_to_default(reset_gnome_shell, reset_cinnamon, accent_css if self.accent_source != "auto" else "")
+            hot_reload()
             open_toast(self, _("Theme has been reset to default"))
             return
 
-        theme_file = os.path.join(self.data_dir, theme_type, theme_name)
         self.controls.set_css_classes([self.window_control])
-
-        try:
-            gtk_css = open(theme_file).read()
-        except FileNotFoundError:
-            print("Theme not found")
-            return
-        
         open_toast(self, _("Active Theme Set To: ") + theme_name.replace(".css", ""))
-    
-        colors = parse_theme_colors(gtk_css)
-        accent_color, accent_fg = get_accent_color(colors, self)
-        self.update_accented_icons(accent_color)
+
         colors["accent-color"] = accent_color
         colors["accent-fg-color"] = accent_fg
-        extras = "\n" + extras + f"\n@define-color accent_bg_color {accent_color};\n@define-color accent_fg_color {accent_fg};"
+        gtk_css += self.window_control_css + "".join(self.extra_css) + accent_css
 
         if(self.window_control == "breeze"):
             with open(os.path.join(gtk4_config_dir, "minimize-symbolic.svg"), "w") as f:
@@ -229,11 +234,11 @@ class RewaitaWindow(Adw.ApplicationWindow):
 
         try:
             main_file = os.path.join(gtk4_config_dir, "gtk.css")
-            create_companion_file(main_file, gtk_css + extras)
+            create_companion_file(main_file, gtk_css)
         except Exception as e:
             print(f"Error moving file: {e}")
 
-        add_css_provider(gtk_css + extras, (accent_color, accent_fg))
+        add_css_provider(gtk_css)
         parse_gtk_theme(
             colors,
             self.window_control,
@@ -331,7 +336,8 @@ class RewaitaWindow(Adw.ApplicationWindow):
             "dark-panel": self.dark_panel,
             "trans-panel": self.trans_panel,
             "no-pills": self.no_pills,
-            "accent": self.accent
+            "accent": self.accent,
+            "accent-source": self.accent_source,
         }
 
         prefs = Preferences()

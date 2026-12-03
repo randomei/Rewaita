@@ -21,6 +21,8 @@
         "--filesystem=~/.config/gtk-4.0:create",
         "--filesystem=host-os:ro",
         "--filesystem=xdg-config/Kvantum/KvRewaita:create",
+        "--filesystem=xdg-config/Element:create",
+        "--filesystem=~/.var/app/im.riot.Riot/config/Element",
         "--filesystem=~/.local/share/icons/Rewaita-Accent:create",
         "--filesystem=~/.local/share/icons/Rewaita-Accent-Refresh:create",
         "--filesystem=~/.local/share/themes:create",

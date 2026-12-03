@@ -9,10 +9,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
-from gi.repository import Gdk, GLib
+from gi.repository import GLib
 
 from .image_to_css import contrast_ratio
-from .utils import hex_to_rgb, resolve_theme_color, rgb_to_hex
+from .utils import css_hex, hex_to_rgb, mix, resolve_theme_color
 
 
 THEME_NAME = "KvRewaita"
@@ -129,18 +129,6 @@ def theme_destination(flatpak):
     else:
         config_home = Path(GLib.get_user_config_dir())
     return config_home / "Kvantum" / THEME_NAME
-
-
-def mix(background, foreground, amount):
-    return rgb_to_hex(a + (b - a) * amount for a, b in zip(hex_to_rgb(background), hex_to_rgb(foreground)))
-
-
-def css_hex(value, fallback):
-    rgba = Gdk.RGBA()
-    if not value or not rgba.parse(value):
-        return fallback
-    color = rgb_to_hex(channel * 255 for channel in (rgba.red, rgba.green, rgba.blue))
-    return mix(fallback, color, rgba.alpha)
 
 
 def readable_text(background, preferred):

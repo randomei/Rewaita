@@ -38,6 +38,8 @@ rewaita_sources = [
   'themes/firefox_gnome_theme.py',
   'themes/css_templates.py',
   'themes/kvantum_theme.py',
+  'themes/element_theme.py',
+  'themes/element_sync.py',
   'widgets/custom_theme_page.py',
   'widgets/theme_page.py',
   'widgets/window_control_box.py',

@@ -96,6 +96,14 @@ Rewaita recolors system Adwaita folders and the application icon references incl
 
 With the Kvantum engine installed, enable **Generate Kvantum Theme** in **Fine Tune**. Rewaita builds **KvRewaita** and **KvRewaitaDark** from the selected light and dark palettes and their effective accents. Select either variant in **Kvantum Manager** for apps that use the Kvantum Qt style.
 
+### Element Desktop theme
+
+Enable **Generate Element Desktop Theme** in **Fine Tune**. Rewaita updates Element’s `config.json` and exports `rewaita-element-theme.json` to its data directory when the active palette or accent changes.
+
+With native Rewaita and Element Desktop installations, Rewaita also syncs its entry to Element’s saved themes. Fully quit any already-running Element instance once so Rewaita can start it hidden. Select **Rewaita** in **Settings → Appearance**. Element can continue running in the background for subsequent updates.
+
+With Flatpak, Rewaita writes the config and export. Element’s existing saved themes can take precedence over the config entry.
+
 # 🐧 CLI Usage
 
 >

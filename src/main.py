@@ -76,6 +76,7 @@ class RewaitaApplication(Adw.Application):
         win.modify_gnome_shell = all_prefs["modify-gnome-shell"]
         win.accented_icons = all_prefs["accented-icons"]
         win.kvantum_theme = all_prefs["kvantum-theme"]
+        win.element_theme = all_prefs["element-theme"]
         win.run_in_background = all_prefs["run-in-background"]
         win.transparency = all_prefs["transparency"]
         win.borders = all_prefs["window"]

@@ -50,6 +50,7 @@ class Preferences:
         "modify-cinnamon-shell": True,
         "accented-icons": False,
         "kvantum-theme": False,
+        "element-theme": False,
         "run-in-background": True,
         "transparency": False,
         "window": False,
@@ -213,6 +214,19 @@ def hex_to_rgb(hex_color):
         return tuple(int(x.strip()) for x in hex_color.strip("rgba()").split(",")[:3])
     hex_color = hex_color.lstrip('#')
     return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+
+
+def mix(background, foreground, amount):
+    return rgb_to_hex(a + (b - a) * amount for a, b in zip(hex_to_rgb(background), hex_to_rgb(foreground)))
+
+
+def css_hex(value, fallback):
+    rgba = Gdk.RGBA()
+    if not value or not rgba.parse(value):
+        return fallback
+    color = rgb_to_hex(channel * 255 for channel in (rgba.red, rgba.green, rgba.blue))
+    return mix(fallback, color, rgba.alpha)
+
 
 def hot_reload():
     schema_id = "org.gnome.desktop.a11y.interface"

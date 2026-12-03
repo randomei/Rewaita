@@ -89,6 +89,18 @@ class PrefPage(Gtk.Box):
             ))
         toggle_group.add(kvantum_row)
 
+        element_row = Adw.SwitchRow(
+            title=_("Generate Element Desktop Theme"),
+            subtitle=(
+                _("Restart Element Desktop and select Rewaita in Appearance")
+                if win.portal.running_under_flatpak()
+                else _("Sync saved themes in the background after Element Desktop is fully closed")
+            ),
+            active=win.element_theme,
+        )
+        element_row.connect("notify::active", self.on_element_theme_switched, win)
+        toggle_group.add(element_row)
+
         self.append(prefs_page)
 
     def on_accented_icons_switched(self, switch, _pspec, win):
@@ -100,6 +112,11 @@ class PrefPage(Gtk.Box):
         win.kvantum_theme = switch.get_active()
         win.save_prefs()
         win.update_kvantum_theme()
+
+    def on_element_theme_switched(self, switch, _pspec, win):
+        win.element_theme = switch.get_active()
+        win.save_prefs()
+        win.update_element_theme()
 
     def on_pref_toggle_switched(self, switch, _pspec, title, win, state_function):
         state = switch.get_active()

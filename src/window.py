@@ -24,6 +24,8 @@ gi.require_version('Xdp', '1.0')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Xdp
 from .utils import *
 from .accented_icons import generate_accented_icon_theme, refresh_gnome_icon_theme
+from .element_sync import ElementThemeSync
+from .element_theme import generate_element_theme
 from .kvantum_theme import generate_kvantum_theme, has_kvantum_engine, theme_destination
 from .custom_theme_page import CustomPage
 from .theme_page import ThemePage
@@ -118,6 +120,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.settings = self.portal.get_settings()
         self.pref = read_color_scheme(self.settings)
         self.kvantum_available = has_kvantum_engine(self.portal.running_under_flatpak())
+        self.element_theme_sync = ElementThemeSync()
 
         scroll_box = Gtk.ScrolledWindow(hexpand=True)
         self.main_box.append(scroll_box)
@@ -154,6 +157,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.pref_page.accent_box.refresh(parse_theme_colors(gtk_css))
         self.update_accented_icons()
         self.update_kvantum_theme()
+        self.update_element_theme()
 
     def on_page_changed(self, stack, _):
         if(stack.get_visible_child_name() != "theming"):
@@ -173,6 +177,10 @@ class RewaitaWindow(Adw.ApplicationWindow):
         if theme_name == "default":
             return ""
         return Path(self.data_dir, theme_type, theme_name).read_text(encoding="utf-8")
+
+    def read_default_palette(self, theme_type):
+        theme = Path(__file__).with_name(theme_type) / "Adwaita 👣.css"
+        return parse_theme_colors(theme.read_text(encoding="utf-8"))
 
     def update_accented_icons(self, accent_color=None):
         if not self.accented_icons:
@@ -211,6 +219,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         self.pref_page.accent_box.refresh(colors)
         accent_color, accent_fg = get_accent_color(colors, self)
         self.update_accented_icons(accent_color)
+        self.update_element_theme(theme_type, colors)
         accent_css = accent_stylesheet(accent_color, accent_fg, override=self.accent_source != "auto")
 
         if theme_name == "default":
@@ -255,8 +264,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
         try:
             palettes = {}
             for mode, theme_name in (("light", self.light_theme), ("dark", self.dark_theme)):
-                default_file = Path(__file__).with_name(mode) / "Adwaita 👣.css"
-                palette = parse_theme_colors(default_file.read_text(encoding="utf-8"))
+                palette = self.read_default_palette(mode)
                 selected_file = Path(self.data_dir, mode, theme_name)
                 selected_palette = {}
                 if theme_name != "default" and selected_file.is_file():
@@ -269,6 +277,29 @@ class RewaitaWindow(Adw.ApplicationWindow):
         except (OSError, GLib.Error, ParseError, ValueError) as error:
             print(f"Error generating Kvantum theme: {error}")
             open_toast(self, _("Could not generate the Kvantum theme"))
+
+    def update_element_theme(self, theme_type=None, palette=None):
+        if not self.element_theme:
+            self.element_theme_sync.cancel()
+            return
+
+        try:
+            if palette is None:
+                theme_type, theme_name = self.get_active_theme()
+                palette = parse_theme_colors(self.read_theme_css(theme_type, theme_name))
+            accent, _foreground = get_accent_color(palette, self)
+            flatpak = self.portal.running_under_flatpak()
+            theme, config = generate_element_theme(
+                self.read_default_palette(theme_type) | palette,
+                accent,
+                theme_type == "dark",
+                flatpak=flatpak,
+            )
+            if not flatpak and config is not None:
+                self.element_theme_sync.submit(config, theme)
+        except (OSError, GLib.Error, ValueError) as error:
+            print(f"Error generating Element Desktop theme: {error}")
+            open_toast(self, _("Could not generate the Element Desktop theme"))
 
     def on_window_control_clicked(self, button, control_file, window, flowbox):
         if(control_file != "default"):
@@ -324,6 +355,7 @@ class RewaitaWindow(Adw.ApplicationWindow):
             "modify-cinnamon-shell": self.modify_gnome_shell,
             "accented-icons": self.accented_icons,
             "kvantum-theme": self.kvantum_theme,
+            "element-theme": self.element_theme,
             "run-in-background": self.run_in_background,
             "transparency": self.transparency,
             "window": self.borders,
